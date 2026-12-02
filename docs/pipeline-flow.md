@@ -7,7 +7,8 @@ và [policy v1](../security/POLICY.md) để chuẩn bị agent, credentials và
 ## Luồng thực thi
 
 1. Checkout revision của job vào workspace sạch, ghi nhận commit và nhánh.
-2. Kiểm tra agent Linux, JDK 17, Docker, AWS CLI, Python, Trivy 0.76.2, Kustomize.
+2. Kiểm tra agent Linux, JDK 17, Docker, AWS CLI, Python, Trivy 0.76.2, Kustomize,
+   **kubeconform** và **Checkov**.
 3. Maven build/test; publish JUnit; ghi metadata build/image/policy.
 4. Stage Sonar hiện chỉ báo chưa tích hợp, không báo Quality Gate Passed.
 5. Dependency-Check xuất HTML/JSON; lỗi cập nhật dữ liệu hoặc scan dừng pipeline.
@@ -16,8 +17,18 @@ và [policy v1](../security/POLICY.md) để chuẩn bị agent, credentials và
 8. Gate v1 xét cả hai report và archive trước phát hành. Gate lỗi/chặn thì không
    chạy Push ECR hoặc Update GitOps.
 9. Chỉ nhánh main và không phải PR: login ECR, push một tag, lấy manifest digest.
-10. Clone đúng nhánh GitOps, cập nhật image bằng Kustomize, validate, commit/push.
-11. `post/always` archive cả report một phần/lỗi đã có, sau đó dọn workspace.
+10. Clone đúng nhánh GitOps, cập nhật image digest trong `$GITOPS_OVERLAY_PATH`
+    bằng `kustomize edit set image`, rồi chạy [ci/validate-gitops-overlay.sh](../ci/validate-gitops-overlay.sh):
+    - Render overlay bằng `kustomize build` ra thư mục report ngoài repo GitOps.
+    - Kiểm tra manifest sau render thực sự chứa đúng `<registry>/<repository>@sha256:<digest>`
+      (phát hiện sớm trường hợp đổi sang Argo Rollouts `kind: Rollout` nhưng thiếu
+      `rollout-transform.yaml` trong `kustomization.yaml`).
+    - Kiểm tra schema bằng `kubeconform -strict` (hỗ trợ CRD catalog cho Argo Rollouts/CD).
+    - Quét bảo mật/cấu hình manifest Kubernetes bằng `checkov` (tự nhận `.checkov.yaml`/`.checkov.yml`
+      ở gốc repo GitOps nếu có).
+    - **Chỉ `git commit` và `git push` khi tất cả bước kiểm tra đều đạt.**
+11. `post/always` archive cả report một phần/lỗi đã có (gồm cả `target/security-reports/gitops/`),
+    sau đó dọn workspace.
 
 ## Image reference
 
@@ -31,27 +42,86 @@ push. Image GitOps có dạng `<registry>/<repository>@sha256:<digest>`.
 Không thay `digest` bằng `newTag`; luồng Sync của EKS yêu cầu digest.
 Pipeline kiểm tra tag vẫn trỏ cùng local image ID trước push.
 
-## GitOps và credentials
+## GitOps, validation và credentials
 
-Jenkins không deploy workload bằng `kubectl apply`. Nó chỉ cập nhật
-`overlays/eks/kustomization.yaml` của `mosquizto-gitops` bằng `kustomize edit set image`,
-validate `kustomize build`, rồi commit/push. Thay đổi đồng thời trên remote làm
-push bị từ chối; cần build/review lại, không force-push.
+Jenkins không deploy workload bằng `kubectl apply`. Nó cập nhật
+`${GITOPS_OVERLAY_PATH}/kustomization.yaml` (mặc định `overlays/eks`) của
+`mosquizto-gitops` bằng `kustomize edit set image`, chạy kiểm tra qua
+[ci/validate-gitops-overlay.sh](../ci/validate-gitops-overlay.sh), rồi mới commit/push.
+Thay đổi đồng thời trên remote làm push bị từ chối; cần build/review lại, không force-push.
+
+Kết quả kiểm tra overlay được ghi vào `target/security-reports/gitops/` (bên ngoài
+thư mục `gitops-temp` để không bao giờ commit report vào repo GitOps):
+
+- `rendered-overlay.yaml`: manifest kết xuất từ `kustomize build`.
+- `kubeconform-report.json`: kết quả kiểm tra schema (Kubernetes core + CRD).
+- `checkov-report.json`: kết quả quét Checkov (`--framework kubernetes`).
+- `validation-summary.json`: tóm tắt trạng thái và mã thoát của từng bước.
 
 GitHub PAT lấy từ Secret Text `github-token` bằng Credentials Binding và
 `ci/git-askpass.sh`. Token không nằm trong clone URL hoặc Git remote config.
 NVD key lấy từ Secret Text `nvd-api-key`. AWS identity/quyền ECR của agent phải
 được chuẩn bị riêng, không được giả định từ comment về LabRole.
 
-Argo CD sync theo Application configuration thực tế. Application EKS trong Git
-hiện chưa bật automated sync; pipeline không cam kết rollout tự động hoặc zero
-downtime. Rollback thực hiện bằng Git revert về digest/cấu hình tương thích,
-sau đó sync Argo CD; phải xét tương thích migration database và dữ liệu search.
+Argo CD sync theo Application configuration thực tế. Khi nhóm triển khai
+**Argo Rollouts (blue/green)**, Argo CD đồng bộ bản mới lên Service `preview`,
+người vận hành/pipeline chạy smoke test API rồi mới promote sang Service `active`.
+Rollback thực hiện bằng Git revert về digest/cấu hình tương thích hoặc thao tác
+Argo Rollouts/Argo CD theo quy trình đã thống nhất; phải xét tương thích migration
+database và dữ liệu search.
+
+## Kiểm tra khởi động image và API smoke test (trước promote)
+
+Dự án **chưa cài `spring-boot-starter-actuator`** trong `pom.xml`, nên không có
+endpoint `/actuator/health` (sẽ trả `404`). Startup/readiness probe hiện dùng
+`GET /v3/api-docs`.
+
+Script [ci/smoke-test.sh](../ci/smoke-test.sh) hỗ trợ kiểm tra read-only (không ghi
+hay sửa dữ liệu DB) cho cả container Docker local lẫn Service `preview` / `active`
+của Argo Rollouts:
+
+| Bước | Endpoint | Yêu cầu auth | Kỳ vọng | Ý nghĩa kiểm chứng |
+| --- | --- | --- | --- | --- |
+| 1 | `GET /v3/api-docs` | Không | `200`, JSON có `openapi` & `paths` | Backend đã boot xong, Spring MVC & OpenAPI hoạt động |
+| 2 | `GET /swagger-ui/index.html` | Không | `200` | Tài nguyên web/Swagger UI phản hồi đúng |
+| 3 | `GET /collection/public` | Không | `401` (`code: UNAUTHORIZED`) | `SecurityFilterChain` và `JwtAuthenticationEntryPoint` đang chặn truy cập ẩn danh |
+| 4 | `POST /auth/login` | Env `SMOKE_USERNAME` + `SMOKE_PASSWORD` | `200`, có `data.access_token` | Kết nối PostgreSQL, BCrypt, Redis (`@RateLimit`), phát hành JWT |
+| 5 | `GET /collection/public?page=1&size=5` | Bearer token | `200`, `status: 200` | Xác thực JWT + truy vấn PostgreSQL/JPA |
+| 6 | `GET /collection/search?q=a&page=1&size=5` *(tùy chọn `--with-search`)* | Bearer token | `200` | Kết nối Meilisearch |
+| 7 | `GET /recommendation/collections?page=0&size=5` *(tùy chọn `--with-recommendation`)* | Bearer token | `200` | Kết nối Qdrant và mô hình ONNX |
+
+Ví dụ chạy kiểm tra trên container local hoặc Service preview (qua `port-forward`):
+
+```bash
+# Kiểm tra cơ bản không cần tài khoản (chờ tối đa 60 giây khi mới khởi động):
+bash ci/smoke-test.sh http://localhost:8080 --wait-seconds 60
+
+# Kiểm tra đầy đủ gồm đăng nhập, PostgreSQL, Meilisearch và Qdrant/ONNX:
+read -r -p 'Smoke username: ' SMOKE_USERNAME
+read -r -s -p 'Smoke password: ' SMOKE_PASSWORD; printf '\n'
+export SMOKE_USERNAME SMOKE_PASSWORD
+bash ci/smoke-test.sh http://localhost:18080 --wait-seconds 60 --with-search --with-recommendation
+unset SMOKE_USERNAME SMOKE_PASSWORD
+```
+
+**Lưu ý giới hạn tốc độ:** `POST /auth/login` có `@RateLimit(action = "login", maxRequests = 10, timeWindow = 60)`
+(tối đa 10 lần/phút); không lặp gọi login liên tục trong vòng lặp probe.
+
+## Kiểm thử offline script CI
+
+Chạy bộ test offline cho các script trong `ci/` (dùng mock `kustomize`/`kubeconform`/`checkov`
+và HTTP server giả lập, không cần mạng hay credential):
+
+```bash
+python3 -B -m unittest discover -s ci/tests -v
+```
 
 ## Giới hạn nghiệm thu
 
-- Gate v1 đã có policy và kiểm tra offline; scan/deploy end-to-end trên Jenkins
-  phải được nghiệm thu riêng sau khi cấu hình agent/credentials.
+- Gate v1, script validate overlay (`kubeconform` + `Checkov`) và script smoke test
+  đã có kiểm thử offline; việc chạy end-to-end trên Jenkins/EC2, image Docker và
+  Argo Rollouts preview phải được nghiệm thu riêng sau khi cấu hình đủ công cụ trên
+  agent/môi trường chạy.
 - Report hiện tại vẫn có Critical chưa được miễn trừ. Build đỏ vì gate là kết
   quả có thể dự kiến; tích hợp gate không tự nâng dependency hoặc xử lý finding.
 - Không đưa report/Secret/generated manifests vào GitOps.

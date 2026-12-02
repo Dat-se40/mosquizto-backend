@@ -17,6 +17,7 @@ pipeline {
         NVD_CREDENTIALS_ID = 'nvd-api-key'
         GITOPS_REPO_URL = 'https://github.com/Dat-se40/mosquizto-gitops.git'
         GITOPS_BRANCH = 'main'
+        GITOPS_OVERLAY_PATH = 'overlays/eks'
         DC_FAIL_ON_CVSS = '9'
         TRIVY_FAIL_SEVERITY = 'CRITICAL'
         SECURITY_POLICY = 'mosquizto-security-v1'
@@ -45,7 +46,7 @@ pipeline {
             steps {
                 sh '''#!/usr/bin/env bash
 set -euo pipefail
-for tool in git docker aws python3 trivy kustomize; do
+for tool in git docker aws python3 trivy kustomize kubeconform checkov; do
     command -v "$tool" >/dev/null || { echo "Missing required agent tool: $tool" >&2; exit 2; }
 done
 : "${JAVA_HOME:?Configure JAVA_HOME on the agent to a JDK 17 directory}"
@@ -57,6 +58,8 @@ docker version
 trivy --version
 trivy --version | grep -Fx "Version: $TRIVY_VERSION"
 kustomize version
+kubeconform -v
+checkov --version
 python3 --version
 '''
                 script {
@@ -175,9 +178,14 @@ grep -Eq '^sha256:[a-f0-9]{64}$' target/security-reports/pushed-image-digest.txt
         stage('Update GitOps Repo') {
             when { expression { env.CAN_PUBLISH == 'true' } }
             steps {
-                sh 'chmod +x ci/git-askpass.sh'
+                sh 'chmod +x ci/git-askpass.sh ci/validate-gitops-overlay.sh'
                 withCredentials([string(credentialsId: env.GITHUB_CREDENTIALS_ID, variable: 'GITHUB_PAT')]) {
-                    withEnv(["GIT_ASKPASS=${pwd()}/ci/git-askpass.sh", 'GIT_TERMINAL_PROMPT=0']) {
+                    withEnv([
+                        "GIT_ASKPASS=${pwd()}/ci/git-askpass.sh",
+                        'GIT_TERMINAL_PROMPT=0',
+                        "VALIDATE_OVERLAY_SCRIPT=${pwd()}/ci/validate-gitops-overlay.sh",
+                        "GITOPS_REPORT_DIR=${pwd()}/target/security-reports/gitops"
+                    ]) {
                         dir('gitops-temp') {
                             deleteDir()
                             sh '''#!/usr/bin/env bash
@@ -186,9 +194,11 @@ set +x
 export LC_ALL=C
 git -c credential.helper= clone --single-branch --branch "$GITOPS_BRANCH" "$GITOPS_REPO_URL" .
 git config credential.helper ''
-cd overlays/eks
+cd "$GITOPS_OVERLAY_PATH"
 kustomize edit set image "mosquizto-backend=$IMAGE_NAME@$IMAGE_DIGEST"
-kustomize build . > /dev/null
+# Render, verify digest in output, validate schemas (kubeconform), and scan (Checkov).
+# Commit and push only proceed when all checks pass.
+bash "$VALIDATE_OVERLAY_SCRIPT" --expected-image "$IMAGE_NAME@$IMAGE_DIGEST" . "$GITOPS_REPORT_DIR"
 git config user.name 'jenkins-bot'
 git config user.email 'jenkins@uit.edu.vn'
 if git diff --quiet -- kustomization.yaml; then
