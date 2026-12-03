@@ -18,7 +18,8 @@ và [policy v1](../security/POLICY.md) để chuẩn bị agent, credentials và
    chạy Push ECR hoặc Update GitOps.
 9. Chỉ nhánh main và không phải PR: login ECR, push một tag, lấy manifest digest.
 10. Clone đúng nhánh GitOps, cập nhật image digest trong `$GITOPS_OVERLAY_PATH`
-    bằng `kustomize edit set image`, rồi chạy [ci/validate-gitops-overlay.sh](../ci/validate-gitops-overlay.sh):
+    bằng `kustomize edit set image`, rồi gọi `operations/check/validate-overlay.sh`
+    **trong clone repo GitOps**:
     - Render overlay bằng `kustomize build` ra thư mục report ngoài repo GitOps.
     - Kiểm tra manifest sau render thực sự chứa đúng `<registry>/<repository>@sha256:<digest>`
       (phát hiện sớm trường hợp đổi sang Argo Rollouts `kind: Rollout` nhưng thiếu
@@ -47,7 +48,7 @@ Pipeline kiểm tra tag vẫn trỏ cùng local image ID trước push.
 Jenkins không deploy workload bằng `kubectl apply`. Nó cập nhật
 `${GITOPS_OVERLAY_PATH}/kustomization.yaml` (mặc định `overlays/eks`) của
 `mosquizto-gitops` bằng `kustomize edit set image`, chạy kiểm tra qua
-[ci/validate-gitops-overlay.sh](../ci/validate-gitops-overlay.sh), rồi mới commit/push.
+`operations/check/validate-overlay.sh` của repo GitOps, rồi mới commit/push.
 Thay đổi đồng thời trên remote làm push bị từ chối; cần build/review lại, không force-push.
 
 Kết quả kiểm tra overlay được ghi vào `target/security-reports/gitops/` (bên ngoài
@@ -57,6 +58,11 @@ thư mục `gitops-temp` để không bao giờ commit report vào repo GitOps):
 - `kubeconform-report.json`: kết quả kiểm tra schema (Kubernetes core + CRD).
 - `checkov-report.json`: kết quả quét Checkov (`--framework kubernetes`).
 - `validation-summary.json`: tóm tắt trạng thái và mã thoát của từng bước.
+
+Logic validate và test gate thuộc repo GitOps; backend chỉ giữ script smoke test
+và Git credential helper. CI riêng GitOps chạy trên PR/push main và gọi cùng
+script. Commit digest không còn `[skip ci]`, vì workflow GitOps không push hoặc
+build lại ứng dụng nên không tạo vòng lặp. Argo CD cũng theo dõi GitOps main.
 
 GitHub PAT lấy từ Secret Text `github-token` bằng Credentials Binding và
 `ci/git-askpass.sh`. Token không nằm trong clone URL hoặc Git remote config.
@@ -109,8 +115,9 @@ unset SMOKE_USERNAME SMOKE_PASSWORD
 
 ## Kiểm thử offline script CI
 
-Chạy bộ test offline cho các script trong `ci/` (dùng mock `kustomize`/`kubeconform`/`checkov`
-và HTTP server giả lập, không cần mạng hay credential):
+Chạy bộ test offline smoke/credential helper trong `ci/` (HTTP server giả lập,
+không cần mạng hay credential). Test validate overlay đã chuyển sang
+`operations/check/tests` trong repo GitOps:
 
 ```bash
 python3 -B -m unittest discover -s ci/tests -v
@@ -118,8 +125,8 @@ python3 -B -m unittest discover -s ci/tests -v
 
 ## Giới hạn nghiệm thu
 
-- Gate v1, script validate overlay (`kubeconform` + `Checkov`) và script smoke test
-  đã có kiểm thử offline; việc chạy end-to-end trên Jenkins/EC2, image Docker và
+- Gate v1 và script smoke test đã có kiểm thử offline; validate overlay được
+  kiểm thử bằng tool thật trong CI GitOps. Việc chạy end-to-end trên Jenkins/EC2, image Docker và
   Argo Rollouts preview phải được nghiệm thu riêng sau khi cấu hình đủ công cụ trên
   agent/môi trường chạy.
 - Report hiện tại vẫn có Critical chưa được miễn trừ. Build đỏ vì gate là kết

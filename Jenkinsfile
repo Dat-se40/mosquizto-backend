@@ -178,12 +178,11 @@ grep -Eq '^sha256:[a-f0-9]{64}$' target/security-reports/pushed-image-digest.txt
         stage('Update GitOps Repo') {
             when { expression { env.CAN_PUBLISH == 'true' } }
             steps {
-                sh 'chmod +x ci/git-askpass.sh ci/validate-gitops-overlay.sh'
+                sh 'chmod +x ci/git-askpass.sh'
                 withCredentials([string(credentialsId: env.GITHUB_CREDENTIALS_ID, variable: 'GITHUB_PAT')]) {
                     withEnv([
                         "GIT_ASKPASS=${pwd()}/ci/git-askpass.sh",
                         'GIT_TERMINAL_PROMPT=0',
-                        "VALIDATE_OVERLAY_SCRIPT=${pwd()}/ci/validate-gitops-overlay.sh",
                         "GITOPS_REPORT_DIR=${pwd()}/target/security-reports/gitops"
                     ]) {
                         dir('gitops-temp') {
@@ -194,18 +193,20 @@ set +x
 export LC_ALL=C
 git -c credential.helper= clone --single-branch --branch "$GITOPS_BRANCH" "$GITOPS_REPO_URL" .
 git config credential.helper ''
+validation_script="$PWD/operations/check/validate-overlay.sh"
+[[ -f "$validation_script" ]] || { echo 'GitOps branch is missing its shared validator.' >&2; exit 2; }
 cd "$GITOPS_OVERLAY_PATH"
 kustomize edit set image "mosquizto-backend=$IMAGE_NAME@$IMAGE_DIGEST"
 # Render, verify digest in output, validate schemas (kubeconform), and scan (Checkov).
 # Commit and push only proceed when all checks pass.
-bash "$VALIDATE_OVERLAY_SCRIPT" --expected-image "$IMAGE_NAME@$IMAGE_DIGEST" . "$GITOPS_REPORT_DIR"
+bash "$validation_script" --expected-image "$IMAGE_NAME@$IMAGE_DIGEST" . "$GITOPS_REPORT_DIR"
 git config user.name 'jenkins-bot'
 git config user.email 'jenkins@uit.edu.vn'
 if git diff --quiet -- kustomization.yaml; then
     echo 'GitOps already references this digest.'
 else
     git add kustomization.yaml
-    git commit -m "ci: deploy $IMAGE_TAG ($SOURCE_COMMIT) [skip ci]"
+    git commit -m "ci: deploy $IMAGE_TAG ($SOURCE_COMMIT)"
     # Concurrent remote changes must fail safely; never force-push deployment state.
     git push origin "HEAD:$GITOPS_BRANCH"
 fi
