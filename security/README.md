@@ -149,10 +149,11 @@ Trước lần chạy đầu, chuẩn bị agent Linux có Bash, Git, JDK 17, Py
 Docker, AWS CLI, Trivy `0.76.2` và Kustomize. Đặt `JAVA_HOME` của agent trỏ
 tới JDK 17; Java chạy Jenkins controller có thể là phiên bản khác.
 
-Trong Jenkins Credentials, cấu hình hai Secret Text mà Jenkinsfile đang dùng:
+Trong Jenkins Credentials, cấu hình các Secret Text mà Jenkinsfile đang dùng:
 
 - `nvd-api-key`: NVD key hợp lệ cho bước scan dependency.
 - `github-token`: PAT có quyền ghi repo GitOps.
+- `sonarcloud-token`: token phân tích project SonarCloud cho build phát hành.
 
 Agent cũng cần AWS identity có quyền login/push ECR và `ecr:DescribeImages`.
 Các plugin Jenkins dùng trong luồng này là Pipeline, Git, Credentials Binding,
@@ -173,7 +174,8 @@ khi có lỗi. Jenkinsfile hiện giữ tối đa 30 build/30 ngày. Report sinh
 trong `target/`, đã được gitignore; không cần đưa chúng vào commit.
 
 Chi tiết tag image, digest và cách cập nhật GitOps nằm trong
-[hướng dẫn pipeline](../docs/pipeline-flow.md). Sonar hiện vẫn chờ tích hợp.
+[hướng dẫn pipeline](../docs/pipeline-flow.md). Tài liệu này cũng mô tả cấu hình
+project SonarCloud và cách kiểm tra Quality Gate trong Jenkins.
 
 ## Cấu trúc code và kiểm thử
 

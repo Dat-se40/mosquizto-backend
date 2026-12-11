@@ -15,6 +15,7 @@ pipeline {
         IMAGE_NAME = "${ECR_REGISTRY}/${ECR_REPOSITORY}"
         GITHUB_CREDENTIALS_ID = 'github-token'
         NVD_CREDENTIALS_ID = 'nvd-api-key'
+        SONAR_CREDENTIALS_ID = 'sonarcloud-token'
         GITOPS_REPO_URL = 'https://github.com/Dat-se40/mosquizto-gitops.git'
         GITOPS_BRANCH = 'main'
         GITOPS_OVERLAY_PATH = 'overlays/eks'
@@ -73,7 +74,7 @@ python3 --version
 
         stage('Maven Build & Test') {
             steps {
-                sh 'bash ./mvnw clean test --batch-mode --no-transfer-progress'
+                sh 'bash ./mvnw clean verify -Pcoverage --batch-mode --no-transfer-progress'
                 script {
                     sh '''
                         mkdir -p target/security-reports
@@ -99,9 +100,28 @@ python3 --version
             }
         }
 
-        stage('SonarQube Pending Integration') {
+        stage('SonarCloud Quality Gate') {
+            when { expression { env.CAN_PUBLISH == 'true' } }
             steps {
-                echo 'Sonar analysis is not configured. No Sonar Quality Gate result is claimed.'
+                withCredentials([string(credentialsId: env.SONAR_CREDENTIALS_ID, variable: 'SONAR_TOKEN')]) {
+                    sh '''#!/usr/bin/env bash
+set -euo pipefail
+: "${SONAR_ORGANIZATION:?Set SONAR_ORGANIZATION in the Jenkins job environment}"
+: "${SONAR_PROJECT_KEY:?Set SONAR_PROJECT_KEY in the Jenkins job environment}"
+if [[ ! -s target/site/jacoco/jacoco.xml ]]; then
+    echo 'Missing JaCoCo XML report from Maven Build & Test.' >&2
+    exit 1
+fi
+sonar_args=(
+    'org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar'
+    "-Dsonar.organization=$SONAR_ORGANIZATION"
+    "-Dsonar.projectKey=$SONAR_PROJECT_KEY"
+    -Dsonar.qualitygate.wait=true
+    -Dsonar.qualitygate.timeout=300
+)
+exec bash ./mvnw --batch-mode --no-transfer-progress "${sonar_args[@]}"
+'''
+                }
             }
         }
 
@@ -220,7 +240,7 @@ fi
 
     post {
         always {
-            archiveArtifacts artifacts: 'target/security-reports/**/*', allowEmptyArchive: true
+            archiveArtifacts artifacts: 'target/security-reports/**/*,target/site/jacoco/jacoco.xml,target/sonar/report-task.txt', allowEmptyArchive: true
             cleanWs()
         }
         success {

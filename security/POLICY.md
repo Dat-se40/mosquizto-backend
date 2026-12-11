@@ -24,7 +24,8 @@ vẫn được xét như các finding khác.
 Nếu Dependency-Check chưa có CVSS hoặc Trivy trả severity Unknown, gate
 dừng để xem xét thay vì tự coi finding đó là nhẹ. Nếu scanner lỗi hoặc
 report thiếu/sai, cần sửa lần scan trước; lúc đó chưa có cơ sở cho phép
-phát hành. Sonar chưa tích hợp nên chưa có quyết định Sonar trong gate này.
+phát hành. SonarCloud Quality Gate chạy riêng trước bước scan dependency
+trên build phát hành từ `main`.
 
 ## Các ngoại lệ và cơ sở chấp nhận
 

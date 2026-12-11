@@ -9,8 +9,8 @@ và [policy v1](../security/POLICY.md) để chuẩn bị agent, credentials và
 1. Checkout revision của job vào workspace sạch, ghi nhận commit và nhánh.
 2. Kiểm tra agent Linux, JDK 17, Docker, AWS CLI, Python, Trivy 0.76.2, Kustomize,
    **kubeconform** và **Checkov**.
-3. Maven build/test; publish JUnit; ghi metadata build/image/policy.
-4. Stage Sonar hiện chỉ báo chưa tích hợp, không báo Quality Gate Passed.
+3. Maven `clean verify -Pcoverage`; publish JUnit, tạo báo cáo JaCoCo XML và ghi metadata build/image/policy.
+4. Build phát hành từ `main` chạy SonarCloud và chờ Quality Gate. Nếu phân tích lỗi, hết thời gian chờ hoặc gate không đạt, Jenkins dừng trước các bước scan và phát hành.
 5. Dependency-Check xuất HTML/JSON; lỗi cập nhật dữ liệu hoặc scan dừng pipeline.
 6. Docker build image Linux amd64, kèm model ONNX đã kiểm chứng bằng cơ chế Dockerfile.
 7. Trivy scan đúng local image ID, xuất JSON/TXT.
@@ -30,6 +30,25 @@ và [policy v1](../security/POLICY.md) để chuẩn bị agent, credentials và
     - **Chỉ `git commit` và `git push` khi tất cả bước kiểm tra đều đạt.**
 11. `post/always` archive cả report một phần/lỗi đã có (gồm cả `target/security-reports/gitops/`),
     sau đó dọn workspace.
+
+## Cấu hình SonarCloud cho Jenkins
+
+1. Import repo backend vào SonarQube Cloud và chọn phân tích qua CI. Nếu
+   dự án đã bật Automatic Analysis, tắt chế độ đó trước khi dùng Jenkins.
+2. Trong môi trường của job Jenkins, đặt `SONAR_ORGANIZATION` và
+   `SONAR_PROJECT_KEY` theo đúng organization key và project key trong
+   SonarQube Cloud. Đặt `SONAR_REGION` nếu dự án nằm ngoài vùng mặc định EU.
+   Checkout cần đầy đủ lịch sử Git để phân tích SCM và new code.
+3. Tạo Secret Text `sonarcloud-token` trong Jenkins với token có quyền phân
+   tích project. Jenkins cấp token qua `SONAR_TOKEN` trong stage SonarCloud.
+4. Chạy job cho `main` và kiểm tra stage **SonarCloud Quality Gate** trong
+   Jenkins Console Output. Maven scanner đọc coverage từ
+   `target/site/jacoco/jacoco.xml` và hỏi SonarQube Cloud tối đa 300 giây
+   để lấy kết quả gate. Cơ chế này dùng kết nối đi từ agent, không cần
+   webhook SonarCloud gọi về Jenkins.
+
+Job chỉ chạy stage SonarCloud trên các build có quyền phát hành. Các build
+nhánh khác và pull request vẫn chạy Maven build/test.
 
 ## Image reference
 
