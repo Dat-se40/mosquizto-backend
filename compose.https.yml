@@ -1,0 +1,26 @@
+# Add only AFTER Certbot has issued a certificate for ${DOMAIN}.
+# Merge order: docker-compose.yml, compose.nginx.yml, compose.certbot.yml, compose.https.yml
+services:
+  nginx:
+    # Gracefully reload hourly so renewed certificates become active.
+    command: ["/bin/sh", "-ec", "/docker-entrypoint.d/20-envsubst-on-templates.sh; (while sleep 3600; do nginx -t && nginx -s reload; done) & exec nginx -g 'daemon off;'"]
+    ports:
+      - "${NGINX_HTTPS_PORT:-18443}:443"
+    volumes:
+      - ./nginx/https.conf:/etc/nginx/templates/default.conf.template:ro
+  app:
+    environment:
+      SERVER_URL: https://${DOMAIN}/
+
+  certbot-renew:
+    image: certbot/certbot:latest
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - "while :; do certbot renew --webroot -w /var/www/certbot --non-interactive; sleep 43200; done"
+    volumes:
+      - acme_webroot:/var/www/certbot
+      - letsencrypt:/etc/letsencrypt
+      - certbot_work:/var/lib/letsencrypt
+      - certbot_logs:/var/log/letsencrypt
+    restart: unless-stopped

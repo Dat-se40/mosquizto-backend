@@ -1,0 +1,31 @@
+# Merge with docker-compose.yml; requires Docker Compose >= 2.24.4.
+# Only Nginx is published on the host. No TLS in this HTTP demo configuration.
+services:
+  nginx:
+    image: nginx:stable-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+      NGINX_ENVSUBST_FILTER: '^DOMAIN$'
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      app:
+        condition: service_started
+    restart: unless-stopped
+
+  app:
+    ports: !reset []
+    environment:
+      SERVER_URL: ${PUBLIC_API_URL:-http://${DOMAIN}/}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  meilisearch:
+    ports: !reset []
+  qdrant:
+    ports: !reset []

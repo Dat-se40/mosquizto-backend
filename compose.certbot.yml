@@ -1,0 +1,21 @@
+# HTTP bootstrap + persistent certificate storage; merge after compose.nginx.yml.
+services:
+  nginx:
+    volumes:
+      - acme_webroot:/var/www/certbot:ro
+      - letsencrypt:/etc/letsencrypt:ro
+
+  certbot:
+    image: certbot/certbot:latest
+    profiles: [tls-tools]
+    volumes:
+      - acme_webroot:/var/www/certbot
+      - letsencrypt:/etc/letsencrypt
+      - certbot_work:/var/lib/letsencrypt
+      - certbot_logs:/var/log/letsencrypt
+
+volumes:
+  acme_webroot:
+  letsencrypt:
+  certbot_work:
+  certbot_logs:

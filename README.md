@@ -1,5 +1,7 @@
 # Mosquizto Backend
 
+> Optional HTTPS setup: [HTTPS.md](HTTPS.md). Use all four Compose files for TLS; plain docker compose up does not enable it.
+
 Backend Java/Spring Boot của Mosquizto. Các bước bên dưới dành cho việc build và chạy ứng dụng trên máy hoặc bằng Docker Compose.
 
 WebSocket notification nhiều instance dùng Redis Pub/Sub; xem [cấu hình, client contract và kiểm thử](docs/websocket-redis.md).
@@ -205,6 +207,58 @@ Khởi động lại riêng app:
 docker compose restart app
 ```
 
+## 4.1. Test HTTP qua Nginx / your-domain.example
+
+File `compose.nginx.yml` ghép với Compose gốc, yêu cầu Docker Compose **2.24.4 trở lên**. Nginx proxy REST/WebSocket đến `app:8080`. Chỉ Nginx publish cổng host; backend và các dịch vụ dữ liệu ở trong Docker network. Compose gốc vẫn chạy độc lập được.
+
+Chuẩn bị `.env` theo mục 3. Hai biến bổ sung (có mặc định):
+
+```dotenv
+DOMAIN=your-domain.example
+PUBLIC_API_URL=http://your-domain.example/
+NGINX_HTTP_PORT=80
+```
+
+`PUBLIC_API_URL` được đưa vào `SERVER_URL` để tạo URL Swagger/link xác nhận tài khoản; cần dấu `/` cuối. Đặt `WS_CONNECT_ENDPOINT=/ws-connection` để khớp app Android. Nginx giữ nguyên đường dẫn, hỗ trợ WebSocket Upgrade và cho upload tối đa 50 MiB.
+
+```bash
+# Kiểm tra mà không in cấu hình chứa secrets từ .env.
+docker compose -f docker-compose.yml -f compose.nginx.yml config --quiet
+docker compose -f docker-compose.yml -f compose.nginx.yml build app
+docker compose -f docker-compose.yml -f compose.nginx.yml pull nginx
+docker compose -f docker-compose.yml -f compose.nginx.yml up -d
+docker compose -f docker-compose.yml -f compose.nginx.yml ps
+docker compose -f docker-compose.yml -f compose.nginx.yml exec nginx nginx -t
+```
+
+Nginx có thể trả 502 trong khi Spring Boot khởi động. Kiểm tra bằng `docker compose -f docker-compose.yml -f compose.nginx.yml logs --tail=100 app nginx`. Các lệnh dùng cùng Compose project/container names và volume với file gốc: không chạy hai stack song song. Đổi sang file ghép có thể recreate container; không dùng `down -v` nếu cần giữ dữ liệu.
+
+Test local bằng Postman:
+
+```http
+GET http://localhost/v3/api-docs
+```
+
+Có thể thêm header `Host: your-domain.example` để thử hostname local. Nếu cổng 80 bận, đặt `NGINX_HTTP_PORT=18080`, `PUBLIC_API_URL=http://localhost:18080/` và test `http://localhost:18080/v3/api-docs`.
+
+Test từ Internet cần DNS `your-domain.example` trỏ đúng IP public máy chạy stack và firewall/security group cho phép TCP 80; nếu sau router thì cần port forwarding. Domain không tự expose Docker trên laptop.
+
+```http
+GET http://your-domain.example/v3/api-docs
+POST http://your-domain.example/auth/login
+```
+
+Login dùng JSON theo schema Swagger và tài khoản thử nghiệm. WebSocket native dùng `ws://your-domain.example/ws-connection`; sau handshake phải gửi STOMP CONNECT với header `Authorization: Bearer <access-token>`, rồi SUBSCRIBE `/user/queue/notifications`. Handshake thành công chưa chứng minh xác thực STOMP hoặc nhận thông báo thành công.
+
+Đây là cấu hình **HTTP để test, chưa có HTTPS/chứng chỉ**. HTTP không mã hóa mật khẩu/token; chỉ dùng dữ liệu thử nghiệm. APK release Android hiện yêu cầu HTTPS/WSS; thử HTTP từ app cần dùng debug với endpoint phù hợp. Trước khi phân phối release, thêm TLS rồi đổi public URL sang HTTPS và WebSocket sang WSS.
+
+Dừng stack, giữ volume:
+
+```bash
+docker compose -f docker-compose.yml -f compose.nginx.yml down
+```
+
+
 ## 5. Build và chạy app trên máy
 
 Các service (`postgres`, `redis`, `meilisearch`, `qdrant`) có thể để trong Docker. App trên máy không tự đọc `.env`, và hostname trong `.env` kiểu `redis` / `meilisearch` không phân giải được ngoài container. Phải trỏ về `localhost`.
@@ -290,3 +344,5 @@ Backend dùng Dependency-Check để tìm lỗ hổng đã biết trong thư vi�
 Lần đầu làm phần này, làm theo [security/README.md](security/README.md): chạy một scanner, mở report, rồi xem `gate-summary.json` để hiểu kết quả. Có thể đánh giá lại report đã có mà không cần scan từ đầu.
 
 Build bị gate chặn nghĩa là còn finding cần xử lý hoặc xem xét. Cách phân biệt với lỗi công cụ, ngưỡng đang dùng và bốn ngoại lệ hiện tại được giải thích trong [security/POLICY.md](security/POLICY.md).
+
+HTTPS setup and renewal: [HTTPS.md](HTTPS.md).
