@@ -60,8 +60,8 @@ open-api:
   service:
     title: Api Service
     version: v1.2-demo
-    server-url: ${SERVER_URL:http://localhost:8080/}
-    server-name: ${SERVER_NAME:localhost}
+    server-url: ${SERVER_URL:https://api.pelagic.io.vn/}
+    server-name: ${SERVER_NAME:api.pelagic.io.vn}
 
 jwt:
   expiryHour: 1
@@ -82,7 +82,7 @@ cloudinary:
   api-secret: ${CLOUDINARY_API_SECRET}
 
 endpoint:
-  confirmUser: ${SERVER_URL}user/confirm
+  confirmUser: ${SERVER_URL:https://api.pelagic.io.vn/}user/confirm
 
 app:
   mail:
