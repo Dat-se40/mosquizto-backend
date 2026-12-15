@@ -44,3 +44,8 @@ meilisearch:
 
 endpoint:
   confirmUser: http://localhost:8080/user/confirm
+
+cloudinary:
+  name: test-cloud
+  api-key: test-api-key
+  api-secret: test-api-secret

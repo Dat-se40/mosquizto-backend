@@ -2,7 +2,6 @@ package com.mosquizto.api.repository;
 
 import com.mosquizto.api.model.StudySession;
 import com.mosquizto.api.util.AccessStatus;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

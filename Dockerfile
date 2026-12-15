@@ -10,7 +10,7 @@ RUN chmod +x mvnw && ./mvnw dependency:go-offline -B --no-transfer-progress
 COPY src/ src/
 RUN ./mvnw package -DskipTests -B --no-transfer-progress
 
-RUN java -Djarmode=layertools -jar target/*.jar extract --destination extracted
+RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
 
 
 # ---- Run stage ----

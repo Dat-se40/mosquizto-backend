@@ -1,6 +1,6 @@
 package com.mosquizto.api.realtime;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 class RedisNotificationBusTest {
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build();
     private RedisNotificationBus bus;
     private TransactionTemplate transactions;
     private JdbcTemplate database;

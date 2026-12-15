@@ -6,23 +6,23 @@ import com.mosquizto.api.service.VectorStoreService;
 import io.qdrant.client.QdrantClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 
 @ActiveProfiles("test")
 @SpringBootTest
 class MosquiztoBackendApplicationTests {
 
-	@MockBean
+	@MockitoBean
 	private CollectionSearchService collectionSearchService;
 
-	@MockBean
+	@MockitoBean
 	private EmbeddingService embeddingService;
 
-	@MockBean
+	@MockitoBean
 	private VectorStoreService vectorStoreService;
 
-	@MockBean
+	@MockitoBean
 	private QdrantClient qdrantClient;
 
 	@Test

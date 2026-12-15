@@ -8,9 +8,11 @@ Nếu đang làm phần CI/DevSecOps, bắt đầu từ [hướng dẫn chạy s
 
 Giới thiệu tính năng, API và cấu trúc code: [OVERVIEW.md](OVERVIEW.md).
 
+Thay đổi dependency và kiểm thử sau khi nâng nền tảng: [Spring Boot 4 migration](docs/boot4-migration.md).
+
 ## 1. Công cụ cần chuẩn bị
 
-- **JDK 17**. JDK 21 hoặc 25 build fail vì Lombok của Spring Boot 3.2.4 không sinh getter/`builder()`.
+- **JDK 17** để khớp Jenkins và Docker. Backend dùng Spring Boot **4.0.10**; Maven quản lý Lombok theo BOM của Boot.
 - Không cần cài Maven riêng. Project có `mvnw` và `mvnw.cmd`. Lần chạy đầu wrapper tự tải Maven.
 - Docker Desktop nếu chạy service hoặc cả app bằng container.
 - Internet lần đầu để Maven tải dependency. Model ONNX tải qua `--prepare-model` hoặc khi build image với `INCLUDE_EMBEDDING_MODEL=true`.
