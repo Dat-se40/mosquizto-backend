@@ -59,7 +59,7 @@ spring:
 open-api:
   service:
     title: Api Service
-    version: v1.1-demo
+    version: v1.2-demo
     server-url: ${SERVER_URL:http://localhost:8080/}
     server-name: ${SERVER_NAME:localhost}
 
