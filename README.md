@@ -169,7 +169,7 @@ docker compose ps
 docker compose logs -f app
 ```
 
-- Swagger: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
+- OpenAPI JSON: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs). Backend không đóng gói Swagger UI.
 - OpenAPI: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
 - Meilisearch: [http://localhost:7700](http://localhost:7700)
 - Qdrant: [http://localhost:6333](http://localhost:6333)

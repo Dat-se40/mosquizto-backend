@@ -29,8 +29,6 @@ class _MockBackendHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v3/api-docs":
             code = self.state.get("openapi_code", 200)
             self._send(code, {"openapi": "3.0.1", "paths": {"/auth/login": {}}})
-        elif self.path == "/swagger-ui/index.html":
-            self._send(200, b"<html>Swagger UI</html>", content_type="text/html")
         elif self.path.startswith("/collection/public"):
             if auth == "Bearer secret-jwt-token-value":
                 self._send(200, {"status": 200, "message": "Success", "data": {"items": []}})

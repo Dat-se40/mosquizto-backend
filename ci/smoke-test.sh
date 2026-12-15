@@ -10,8 +10,8 @@ Usage: bash ci/smoke-test.sh BASE_URL [OPTIONS]
 Verifies that mosquizto-backend starts up and serves key read-only endpoints
 before promoting an Argo Rollouts preview revision to active.
 
-Note: spring-boot-starter-actuator is not included in pom.xml, so /actuator/health
-is not available; readiness and startup checks use GET /v3/api-docs.
+Readiness and startup checks use GET /v3/api-docs, matching the EKS probes.
+Swagger UI is intentionally not packaged.
 
 Options:
   --wait-seconds N        Wait up to N seconds for GET /v3/api-docs to return 200 (default: 0)
@@ -171,12 +171,6 @@ except json.JSONDecodeError as err:
 if not isinstance(openapi_doc, dict) or not openapi_doc.get("openapi") or not isinstance(openapi_doc.get("paths"), dict) or not openapi_doc["paths"]:
     fail("GET /v3/api-docs JSON is missing 'openapi' version or non-empty 'paths'")
 ok(f"GET /v3/api-docs -> 200 (OpenAPI {openapi_doc['openapi']}, {len(openapi_doc['paths'])} paths)")
-
-# 2. Verify Swagger UI page
-status, body = http_request("GET", "/swagger-ui/index.html")
-if status != 200:
-    fail(f"GET /swagger-ui/index.html expected 200, got {status}")
-ok("GET /swagger-ui/index.html -> 200")
 
 # 3. Verify Spring Security rejects unauthenticated access to protected API
 status, body = http_request("GET", "/collection/public")

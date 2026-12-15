@@ -108,12 +108,14 @@ của Argo Rollouts:
 | Bước | Endpoint | Yêu cầu auth | Kỳ vọng | Ý nghĩa kiểm chứng |
 | --- | --- | --- | --- | --- |
 | 1 | `GET /v3/api-docs` | Không | `200`, JSON có `openapi` & `paths` | Backend đã boot xong, Spring MVC & OpenAPI hoạt động |
-| 2 | `GET /swagger-ui/index.html` | Không | `200` | Tài nguyên web/Swagger UI phản hồi đúng |
 | 3 | `GET /collection/public` | Không | `401` (`code: UNAUTHORIZED`) | `SecurityFilterChain` và `JwtAuthenticationEntryPoint` đang chặn truy cập ẩn danh |
 | 4 | `POST /auth/login` | Env `SMOKE_USERNAME` + `SMOKE_PASSWORD` | `200`, có `data.access_token` | Kết nối PostgreSQL, BCrypt, Redis (`@RateLimit`), phát hành JWT |
 | 5 | `GET /collection/public?page=1&size=5` | Bearer token | `200`, `status: 200` | Xác thực JWT + truy vấn PostgreSQL/JPA |
 | 6 | `GET /collection/search?q=a&page=1&size=5` *(tùy chọn `--with-search`)* | Bearer token | `200` | Kết nối Meilisearch |
 | 7 | `GET /recommendation/collections?page=0&size=5` *(tùy chọn `--with-recommendation`)* | Bearer token | `200` | Kết nối Qdrant và mô hình ONNX |
+
+Backend chỉ cung cấp OpenAPI JSON; Swagger UI đã được bỏ khỏi image. Smoke test
+không yêu cầu `/swagger-ui/index.html`.
 
 Ví dụ chạy kiểm tra trên container local hoặc Service preview (qua `port-forward`):
 

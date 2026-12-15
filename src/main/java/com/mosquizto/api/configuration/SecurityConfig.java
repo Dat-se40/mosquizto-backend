@@ -34,8 +34,7 @@ public class SecurityConfig {
     public WebSecurityCustomizer customizer() {
         return sec -> sec
                 .ignoring()
-                .requestMatchers("/actuator/**", "/v3/**", "/webjars/**", "/swagger-ui*/*swagger-initializer.js",
-                        "/swagger-ui*/**");
+                .requestMatchers("/actuator/**", "/v3/**");
     }
 
     @Bean

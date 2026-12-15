@@ -75,9 +75,13 @@ ngoại lệ Spring, nó còn đọc các dependency được gom trong `related
 để kiểm tra các module cần vắng mặt. Đổi artifact hoặc thêm module liên quan
 có thể khiến finding bị chặn trở lại.
 
-Cả bốn ngoại lệ có ngày rà lại là **07/12/2026**. Từ **07:00 giờ Việt Nam**
-ngày đó, gate ngừng áp dụng chúng. Muốn giữ tiếp cần kiểm tra lại bằng chứng
-và cập nhật ngày trong `exceptions.json` cùng lý do xem xét.
+Ngoại lệ ONNX được rà lại ngày **15/12/2026** trên report Jenkins build 9:
+PURL và SHA-256 vẫn khớp artifact đã kiểm tra; advisory vẫn chỉ áp dụng cho
+package Python `onnx`. Ngày rà tiếp theo là **15/01/2027**. Ba ngoại lệ Spring
+cũ giữ ngày **07/12/2026** và đã hết hiệu lực; không gia hạn chúng khi backend
+đã chuyển sang Boot 4. Từ 07:00 giờ Việt Nam vào ngày rà lại, gate ngừng áp
+dụng ngoại lệ. Muốn giữ tiếp cần kiểm tra lại bằng chứng và cập nhật ngày
+trong `exceptions.json` cùng lý do xem xét.
 
 Ngoài kiểm tra tự động, cũng cần đọc lại ngoại lệ khi thay đổi cách đóng gói
 hoặc thêm thư viện ngoài inventory Maven. Report không quan sát được mọi

@@ -44,7 +44,7 @@ Ngoài ra ứng dụng dùng SMTP hoặc SendGrid, Cloudinary, và Google OAuth 
 
 ## Nhóm API
 
-Route không có prefix `/api`. Chi tiết request, response và auth xem trên Swagger UI sau khi server chạy: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html).
+Route không có prefix `/api`. Chi tiết request, response và auth xem trong OpenAPI JSON sau khi server chạy: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs). Backend không đóng gói Swagger UI.
 
 ### Xác thực
 

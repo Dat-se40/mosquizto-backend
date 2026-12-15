@@ -65,7 +65,8 @@ class GateTests(unittest.TestCase):
 
     def test_expired_exception_is_inactive_on_review_date(self):
         dependency = self.dependency(self.policy["exceptions"][0])
-        findings = gate.dependency_findings(self.report([dependency]), self.policy, 9, dt.date(2026, 12, 7))
+        findings = gate.dependency_findings(self.report([dependency]), self.policy, 9,
+                                          dt.date.fromisoformat(self.policy["exceptions"][0]["review_by"]))
         self.assertEqual(findings[0]["decision"], "block")
 
     def test_numeric_boundary_unscored_and_report_only(self):

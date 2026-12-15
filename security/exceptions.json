@@ -8,9 +8,9 @@
       "package_url": "pkg:maven/com.microsoft.onnxruntime/onnxruntime@1.11.0",
       "sha256": "4d0c5620a8d9f1c7dcd4da3be5794ff63604fd5f9dfc8a4df9acaad320836d63",
       "classification": "false-positive",
-      "reason": "The advisory affects the Python onnx package download_model function, not this Microsoft ONNX Runtime Java artifact.",
+      "reason": "Re-reviewed 2026-12-15 against Jenkins build 9: exact PURL and SHA-256 are unchanged. The advisory affects the Python onnx package download_model function, not this Microsoft ONNX Runtime Java artifact.",
       "evidence": "https://github.com/advisories/GHSA-h36j-8vv3-cj52",
-      "review_by": "2026-12-07",
+      "review_by": "2027-01-15",
       "absent_artifacts": []
     },
     {
